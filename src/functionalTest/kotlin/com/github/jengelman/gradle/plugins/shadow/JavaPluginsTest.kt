@@ -813,6 +813,33 @@ class JavaPluginsTest : BasePluginTest() {
     }
   }
 
+  @Test
+  fun skipNonExistentClassesDirFromCustomSourceSet() {
+    val mainClassEntry = writeClass()
+
+    // Simulate a custom 'api' source set whose Java classes directory
+    // (build/classes/java/api) is included in runtimeClasspath but never
+    // created because the source set has no Java sources (e.g. Kotlin-only).
+    // Without the fix, this fails with: Cannot expand ZIP '…/build/classes/java/api'
+    projectScript.appendText(
+      """
+        sourceSets {
+          create('api')
+        }
+        dependencies {
+          runtimeOnly sourceSets.api.output
+        }
+      """
+        .trimIndent()
+    )
+
+    runWithSuccess(shadowJarPath)
+
+    assertThat(outputShadowedJar).useAll {
+      containsOnly("my/", mainClassEntry, *manifestEntries)
+    }
+  }
+
   @Issue("https://github.com/GradleUp/shadow/issues/915")
   @Test
   fun failBuildIfProcessingBadJar() {
